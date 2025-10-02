@@ -1,0 +1,9 @@
+requests
+bs4
+langchain
+langchain_core
+PyPDF2
+langgraph
+langchain_google_genai
+python-dotenv
+langchain-groq

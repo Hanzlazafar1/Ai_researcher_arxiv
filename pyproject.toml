@@ -1,0 +1,17 @@
+[project]
+name = "ai-researcher"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "bs4>=0.0.2",
+    "langchain>=0.3.27",
+    "langchain-core>=0.3.76",
+    "langchain-google-genai>=2.1.12",
+    "langchain-groq>=0.3.8",
+    "langgraph>=0.6.7",
+    "pypdf2>=3.0.1",
+    "python-dotenv>=1.1.1",
+    "requests>=2.32.5",
+]

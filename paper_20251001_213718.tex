@@ -1,0 +1,135 @@
+
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+% \usepackage{natbib} % Not using natbib with manual bibliography
+
+\title{Convergence and Divergence of Language Models under Different Random Seeds}
+\author{Finlay Fehlauer, Kyle Mahowald, Tiago Pimentel \\
+ETH Zürich, University of Texas at Austin \\
+\texttt{ffehlauer@ethz.ch, mahowald@utexas.edu, tiago.pimentel@inf.ethz.ch}}
+\date{September 30, 2025}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+In this paper, we investigate the convergence of language models (LMs) trained under different random seeds, measuring convergence as the expected per-token Kullback--Leibler (KL) divergence across seeds. By comparing LM convergence as a function of model size and training checkpoint, we identify a four-phase convergence pattern: (i) an initial uniform phase, (ii) a sharp-convergence phase, (iii) a sharp-divergence phase, and (iv) a slow-reconvergence phase. Further, we observe that larger models reconverge faster in later training stages, while smaller models never actually reconverge; these results suggest that a certain model size may be necessary to learn stable distributions. Restricting our analysis to specific token frequencies or part-of-speech (PoS) tags further reveals that convergence is uneven across linguistic categories: frequent tokens and function words converge faster and more reliably than their counterparts (infrequent tokens and content words). Overall, our findings highlight factors that influence the stability of the learned distributions in model training.
+\end{abstract}
+
+\section{Introduction}
+Language models (LMs) are essentially distributions over strings, $p_\theta(s)$, trained to approximate a data-generating distribution $p(s)$. Their significant advancements in recent years, attributed to increased data, compute, and architectural size, suggest that LMs are becoming increasingly similar to this data-generating distribution. Ideally, if LMs could perfectly fit $p$, they would all converge to the same $p_\theta$. However, in practice, this convergence might not occur uniformly for all contexts or even at all for some. This study focuses on the convergence and potential divergence of LMs across different scales, training stages, and contexts.
+
+Previous work has examined LM training dynamics, highlighting two key findings: early in training, LMs reach a unigram-output stage before leveraging context, and transformers undergo induction-head formation, enabling in-context learning. Different aspects of input are also learned at varying rates, with lexical learning studies showing differential acquisition rates for words with different parts of speech. This paper aims to analyze LM convergence using the negative expected Kullback-Leibler divergence between models trained under different seeds.
+
+\section{Convergence and Divergence}
+We measure convergence by analyzing whether different models output similar probability distributions. We assume a distribution over model parameters $p(\theta)$, induced by the architecture and optimization process.
+
+\textbf{Definition 1: Convergence}
+We quantify convergence in context $s_{<t}$ as the negative expected divergence between two models $\theta$ and $\theta'$ sampled from this distribution:
+\begin{equation}
+    \text{conv}(s_{<t}) = \mathbb{E}_{\theta,\theta'} \left[ -d_{s_{<t}}(p_\theta, p_{\theta'}) \right]
+\end{equation}
+We use the Kullback-Leibler (KL) divergence for $d$:
+\begin{equation}
+    d_{s_{<t}}(p_\theta, p_{\theta'}) = \text{KL} \left( p_\theta(\cdot |s_{<t})||p_{\theta'}(\cdot |s_{<t}) \right) = \sum_{s \in \mathcal{S}} p_\theta(s|s_{<t}) \log \frac{p_\theta(s|s_{<t})}{p_{\theta'}(s|s_{<t})}
+\end{equation}
+An increase in $\text{conv}(s_{<t})$ indicates convergence, while a decrease indicates divergence.
+
+\textbf{Definition 2: Expected Convergence}
+We quantify expected convergence as the expectation of convergence across contexts:
+\begin{equation}
+    \mathbb{E}[\text{conv}] = \mathbb{E}_{s_{<t}} \left[ \text{conv}(s_{<t}) \right]
+\end{equation}
+
+\textbf{Definition 3: Conditional Convergence}
+Let $S_t$ be a set of tokens with a specific target property. Conditional convergence is the expectation of convergence across tokens and contexts with this property:
+\begin{equation}
+    \mathbb{E}_{S_t}[\text{conv}] = \mathbb{E}_{s_{\le t}} \left[ \text{conv}(s_{<t})|s_t \in S_t \right]
+\end{equation}
+
+\section{Experimental Setup}
+\subsection{Model}
+We analyze language models from the (Poly)Pythia suite. For each model size, these LMs' architecture and optimization procedure induce a distribution $p_\theta(\theta)$. The suite contains 10 independently trained models per model size, simulating samples $\theta, \theta' \sim p(\theta)$. We analyze models with {14m, 31m, 70m, 160m, 410m} parameters at logarithmically-spaced training steps. Due to computational restrictions, we selected seeds 1, 3, 5, 7, 9.
+
+\subsection{Data}
+For our analyses, we use a subset of the Pile's validation set covering 4,662 tokens. This dataset $D=\{s^{(n)}_{<t}\}_{n=1}^N$ is assumed to be sampled from the data-generating distribution $s^{(n)}_{<t} \sim p(s_{<t})$, allowing an unbiased estimate of expected convergence.
+
+\subsection{Conditioning Properties}
+We control for three properties of a token $s_t$: its frequency, its part-of-speech (PoS), and its final-surprisal. Token frequencies are estimated by counting on the Pile's validation set. PoS tags are estimated using the NLTK part-of-speech tagger. Final-surprisal is computed by using the last checkpoint of a specific model size to compute each token's surprisal: $-\log p_\theta(s_t|s_{<t})$. Conditional convergence is then defined using log-spaced frequency or final-surprisals bins, or PoS classes.
+
+\section{Four Phases of Expected Convergence}
+Our analysis reveals four distinct phases in the progression of expected convergence ($\mathbb{E}[\text{conv}]$) across training steps for models of different sizes (Figure 1 in original paper).
+
+\subsection{Uniform Phase}
+Observed until roughly step 16, this phase reflects a shared starting point, with models of different sizes showing similar convergences. This is due to LMs' outputs starting similar to a uniform distribution, enforced by parameter initialization. Little change in convergence occurs, possibly due to small learning rates.
+
+\subsection{Sharp-convergence Phase}
+Between steps 16 and 256, this phase is characterized by a sharp increase in model similarity. It corresponds to LMs shifting from mimicking a uniform to a unigram distribution. During this phase, model predictions show maximal correlations.
+
+\subsection{Sharp-divergence Phase}
+Occurring between steps 256 and 2k, this phase shows a sharp decrease in model similarity. It coincides with LMs diverging from the unigram distribution, suggesting initial use of context differs significantly across seeds. Despite monotonic decrease in cross-entropy, models become less similar to each other.
+
+\subsection{Slow-reconvergence Phase}
+Starting around step 2k, this phase is marked by a slow increase in model similarity. This coincides with an increase in in-context learning (ICL) scores and induction-head formation, suggesting induction heads stabilize transformer-based LM training. Larger models reconverge faster, while smaller models stabilize without fully converging to a shared solution.
+
+\subsection{Convergence on Other Tasks and Models}
+Similar convergence dynamics are observed in downstream tasks (BLiMP) and other models (MultiBERT). On BLiMP, the four-phase pattern broadly mirrors the observed dynamics. For MultiBERT (masked language models), while initial phases are not observable due to checkpoint availability, the sharp-divergence and slow-reconvergence phases are consistent.
+
+\section{Conditional Convergence}
+Conditional convergences, analyzed as a function of different contextual properties of a token, reveal varying trends. The initial two phases (uniform and sharp-convergence) present similar trends across all conditioning properties, likely because LMs do not use context for predictions until the third phase.
+
+\subsection{Frequency}
+For frequent tokens, convergence stabilizes at a high value during the third training phase. Infrequent tokens, however, experience a sharp-divergence, showing greater variability and sensitivity to random seeds. Final convergence for infrequent tokens is often smaller than initial convergence, indicating divergence across training.
+
+\subsection{PoS Tags}
+Content words (nouns, adjectives, verbs) diverge more in the sharp-divergence phase than function words (determiners, pronouns, prepositions, modal auxiliary words). Function words achieve higher final convergence, while content words remain more divergent.
+
+\subsection{Final Surprisal}
+Tokens with very low final-surprisal show strong convergence by the end of training. For tokens with higher final-surprisals (from 1 to 8+ bits), final-surprisal does not greatly impact convergence, as their behavior seems quite similar.
+
+\subsection{Variance in Convergence across Tokens}
+The initial two phases show very little variance in convergence across contexts. The final two phases, however, present a significant increase in this variance, further highlighting the non-contextual nature of the initial convergence phases.
+
+\section{Conclusion}
+Convergence in language models is non-uniform, with global metrics like cross-entropy concealing variations in individual tokens and contexts. We identified four distinct phases of LM convergence. Token frequency is a dominant factor, with frequent tokens converging quickly and consistently, while rare tokens often diverge. Linguistic features also play a strong role: function words exhibit stable predictions, whereas content words remain volatile. Larger models generally converge more consistently.
+
+\subsection{Limitations}
+Our analysis has several limitations:
+\begin{itemize}
+    \item The token-level KL measure prevents direct comparison across different model families relying on different tokenizers.
+    \item Computational constraints limited experiments to a small subset of the Pile's validation set.
+    \item Analysis was restricted to English-language data, leaving open questions for other languages and multilingual settings.
+    \item Learning rate warm-up phases during early training might introduce artifacts affecting interpretation.
+\end{itemize}
+
+\section*{Acknowledgements}
+We would like to thank Pietro Lesci for helpful references and feedback. The authors also thank Prof. Yoon Kim for valuable input and computational resources. We thank Prof. Thomas Hofmann for supporting this research and for his guidance. Kyle Mahowald acknowledges funding from NSF CAREER grant 2339729.
+
+\begin{thebibliography}{9}
+
+\bibitem{biderman2023pythia}
+Stella Biderman, Hailey Schoelkopf, Quentin Gregory Anthony, Herbie Bradley, Kyle O'Brien, Eric Hallahan, Mohammad Aflah Khan, Shivanshu Purohit, USVSN Sai Prashanth, Edward Raff, et al. Pythia: A suite for analyzing large language models across training and scaling. In \textit{International Conference on Machine Learning}, pages 2397--2430. PMLR, 2023.
+
+\bibitem{van2025polypythias}
+Oskar van der Wal, Pietro Lesci, Max Müller-Eberstein, Naomi Saphra, Hailey Schoelkopf, Willem Zuidema, and Stella Biderman. PolyPythias: Stability and outliers across fifty language model pre-training runs. In \textit{The Thirteenth International Conference on Learning Representations}, 2025.
+
+\bibitem{gao2020pile}
+Leo Gao, Stella Biderman, Sid Black, Laurence Golding, Travis Hoppe, Charles Foster, Jason Phang, Horace He, Anish Thite, Noa Nabeshima, Shawn Presser, and Connor Leahy. The Pile: An 800GB dataset of diverse text for language modeling. Preprint, arXiv:2101.00027, 2020.
+
+\bibitem{bird2004nltk}
+Steven Bird and Edward Loper. NLTK: The natural language toolkit. In \textit{Proceedings of the ACL Interactive Poster and Demonstration Sessions}, pages 214--217, Barcelona, Spain. Association for Computational Linguistics, 2004.
+
+\bibitem{warstadt2020blimp}
+Alex Warstadt, Alicia Parrish, Haokun Liu, Anhad Mohanane, Wei Peng, Sheng-Fu Wang, and Samuel R. Bowman. BLiMP: The benchmark of linguistic minimal pairs for English. \textit{Transactions of the Association for Computational Linguistics}, 8:377--392, 2020.
+
+\bibitem{sellam2022multibert}
+Thibault Sellam, Steve Yadlowsky, Ian Tenney, Jason Wei, Naomi Saphra, Alexander D'Amour, Tal Linzen, Jasmijn Bastings, Iulia Raluca Turc, Jacob Eisenstein, Dipanjan Das, and Ellie Pavlick. The multiBERTs: BERT reproductions for robustness analysis. In \textit{International Conference on Learning Representations}, 2022.
+
+\end{thebibliography}
+
+\end{document}
